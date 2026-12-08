@@ -1,0 +1,15 @@
+# Secrets and local data must never be committed
+lab.env
+.env
+*.env
+!lab.env.example
+*.pem
+*.key
+*.crt
+*.csr
+__pycache__/
+*.pyc
+venv/
+db.sqlite3
+staticfiles/
+*.log
