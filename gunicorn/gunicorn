@@ -1,0 +1,22 @@
+#!/bin/sh
+# PROVIDE: gunicorn
+# REQUIRE: DAEMON
+# KEYWORD: shutdown
+
+. /etc/rc.subr
+
+name="gunicorn"
+rcvar="gunicorn_enable"
+
+gunicorn_user="django"
+gunicorn_group="django"
+gunicorn_chdir="/home/django/app"
+gunicorn_env="PATH=/home/django/venv/bin:/usr/local/bin:/usr/bin:/bin"
+
+command="/home/django/venv/bin/gunicorn"
+command_args="--config /home/django/app/gunicorn.conf.py infra_tester.wsgi:application"
+
+pidfile="/var/run/gunicorn.pid"
+
+load_rc_config $name
+run_rc_command "$1"
