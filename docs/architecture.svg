@@ -39,10 +39,10 @@
     <text x="536" y="251">Gunicorn and Django</text>
     <text x="536" y="268">port 8000</text>
     <text x="806" y="174">192.168.56.13</text>
-    <text x="806" y="191">PostgreSQL 17</text>
+    <text x="806" y="191">PostgreSQL</text>
     <text x="806" y="208">port 5432, read and write</text>
     <text x="1106" y="174">192.168.56.14</text>
-    <text x="1106" y="191">PostgreSQL 17</text>
+    <text x="1106" y="191">PostgreSQL</text>
     <text x="1106" y="208">hot standby, read only</text>
     <text x="992" y="170">WAL streaming</text>
   </g>

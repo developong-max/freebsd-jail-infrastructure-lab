@@ -1,22 +1,28 @@
 #!/bin/sh
 # PROVIDE: gunicorn
-# REQUIRE: DAEMON
+# REQUIRE: NETWORKING
 # KEYWORD: shutdown
+#
+# Settings go in /etc/rc.conf inside the jail:
+#   gunicorn_enable="YES"
+#   gunicorn_bind="192.168.56.11:8000"   (192.168.56.12:8000 on app2)
+#   gunicorn_bin="/home/django/.local/bin/gunicorn"   (only if there is no venv)
 
 . /etc/rc.subr
 
 name="gunicorn"
 rcvar="gunicorn_enable"
 
-gunicorn_user="django"
-gunicorn_group="django"
-gunicorn_chdir="/home/django/app"
-gunicorn_env="PATH=/home/django/venv/bin:/usr/local/bin:/usr/bin:/bin"
-
-command="/home/django/venv/bin/gunicorn"
-command_args="--config /home/django/app/gunicorn.conf.py infra_tester.wsgi:application"
-
-pidfile="/var/run/gunicorn.pid"
-
 load_rc_config $name
+
+: ${gunicorn_enable:="NO"}
+: ${gunicorn_runas:="django"}
+: ${gunicorn_home:="/home/django"}
+: ${gunicorn_bind:="192.168.56.11:8000"}
+: ${gunicorn_bin:="/home/django/venv/bin/gunicorn"}
+
+pidfile="/var/run/${name}.pid"
+command="/usr/sbin/daemon"
+command_args="-f -P ${pidfile} -u ${gunicorn_runas} /usr/bin/env HOME=${gunicorn_home} ${gunicorn_bin} --chdir ${gunicorn_home}/app --bind ${gunicorn_bind} --access-logfile ${gunicorn_home}/access.log --error-logfile ${gunicorn_home}/error.log infra_tester.wsgi:application"
+
 run_rc_command "$1"

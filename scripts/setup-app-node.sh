@@ -41,18 +41,17 @@ if [ "$NODE_NAME" = "app1" ]; then
     su - django -c "cd /home/django/app && . ../venv/bin/activate && DJANGO_SUPERUSER_PASSWORD='$DJANGO_ADMIN_PASSWORD' python manage.py createsuperuser --noinput --username admin --email admin@lab.local" || echo "Superuser may already exist"
 fi
 
-# Gunicorn configuration and service
-cp /mnt/gunicorn/gunicorn.conf.py /home/django/app/
-cp /mnt/gunicorn/gunicorn /usr/local/etc/rc.d/
-chmod +x /usr/local/etc/rc.d/gunicorn
+# Gunicorn service: the rc.d script reads its settings from this jail's rc.conf
+mkdir -p /usr/local/etc/rc.d
+cp /mnt/gunicorn/gunicorn /usr/local/etc/rc.d/gunicorn
+chmod 755 /usr/local/etc/rc.d/gunicorn
 
-# app2 listens on its own address (FreeBSD sed needs an empty suffix after -i)
-if [ "$NODE_NAME" = "app2" ]; then
-    sed -i '' 's/192.168.56.11:8000/192.168.56.12:8000/' /home/django/app/gunicorn.conf.py
+# Each node listens on its own address
+if [ "$NODE_NAME" = "app1" ]; then
+    sysrc gunicorn_bind="192.168.56.11:8000"
+else
+    sysrc gunicorn_bind="192.168.56.12:8000"
 fi
-
-mkdir -p /var/log/gunicorn
-chown django:django /var/log/gunicorn
 
 sysrc gunicorn_enable="YES"
 service gunicorn start

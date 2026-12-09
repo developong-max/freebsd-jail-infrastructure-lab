@@ -190,3 +190,55 @@ ln -s /jails/pgprimary/var/log/postgresql /var/log/centralized/postgresql
 5. **Document everything** — future you will thank present you
 6. **Test failover scenarios** — don't wait for production to find issues
 7. **Keep it simple** — complex architectures fail in complex ways
+
+---
+
+## Problems met during the December 2026 re-test
+
+### Gunicorn not running after a long idle period
+
+**Symptom.** `sockstat -4 -l | grep 8000` showed nothing for app1 and app2, although `jls` listed all five jails. `service gunicorn status` inside a jail reported that the gunicorn service does not exist.
+
+**Cause.** Gunicorn had been installed for the django user (in `/home/django/.local/bin`) and no rc.d service was registered, so nothing restarted it after the jails were stopped.
+
+**Fix.** Start it by hand in each jail, then check the health endpoint:
+
+```sh
+sudo jexec app1 su - django -c '/home/django/.local/bin/gunicorn --chdir /home/django/app --bind 192.168.56.11:8000 --daemon infra_tester.wsgi:application'
+curl -s http://192.168.56.11:8000/api/health/
+```
+
+Repeat for app2 with `192.168.56.12`. The permanent fix is the rc.d script `gunicorn/gunicorn`, described in the next entry.
+
+### Service script runs Gunicorn as root and fails with ModuleNotFoundError
+
+**Symptom.** After installing the rc.d script, `service gunicorn start` printed `ModuleNotFoundError: No module named 'gunicorn'`, although Gunicorn imported correctly when started as the django user.
+
+**Cause.** The script used a variable named `gunicorn_program`. In FreeBSD's `rc.subr`, `${name}_program` replaces the command that the service runs, so Gunicorn itself was executed as root, with the options meant for `daemon(8)`. Root cannot see the django user's package folder. The names `${name}_user`, `${name}_chdir` and `${name}_env` are reserved in the same way.
+
+**How it was found.** Running the script with `sh -x` printed the exact command line, which began with the Gunicorn path instead of `/usr/sbin/daemon`.
+
+**Fix.** The settings variables were renamed to `gunicorn_bin` and `gunicorn_runas`. After the change, `service gunicorn start` returned cleanly, the status showed a running process, and the service came back by itself after `service jail restart app1` and `service jail restart app2`.
+
+### Forgotten password for the postgres database user
+
+**Symptom.** `psql` as `postgres` failed with "password authentication failed". Every rule in `pg_hba.conf`, including the local one, used md5.
+
+**Fix.** The data folder of the running server was found with `ps -axww`. Then:
+
+1. Back up `pg_hba.conf`.
+2. Add the line `local all postgres trust` at the very top of the file. The first matching rule wins, so a line at the bottom would never be reached.
+3. Reload with `pg_ctl reload`, then set a new password with `\password postgres` in `psql`, which prompts without echoing it.
+4. Restore the backup file, reload again, and confirm that a password is required.
+
+The application user and the replication user were not affected.
+
+### Browser shows ERR_CONNECTION_REFUSED on localhost:4443
+
+**Cause.** The jail network is not reachable from the Windows host. The SSH tunnel had not been created, because the jail address and port had been typed into the PuTTY Session page.
+
+**Fix.** Connect PuTTY to the host address on port 22. Under Connection, SSH, Tunnels, add source port `4443` with destination `192.168.56.10:4443`, press Add, and confirm that `L4443 192.168.56.10:4443` appears in the list before opening the session.
+
+### The VM console types the wrong character for the pipe
+
+The console typed a broken bar instead of `|`, so pipes failed. Using an SSH client such as PuTTY avoids the problem.
